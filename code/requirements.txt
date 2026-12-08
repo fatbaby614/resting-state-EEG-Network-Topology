@@ -8,3 +8,4 @@ networkx>=3.0
 mne>=1.4
 matplotlib>=3.7
 pyyaml>=6.0
+psutil>=5.9

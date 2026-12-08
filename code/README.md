@@ -1,5 +1,7 @@
 # HBN 课题4 — 实验代码说明
 
+> 本目录保留早期信号处理和分析代码。Neuroinformatics 返修使用的被试聚类检验、敏感性分析和结果核验见[复现说明](../REPRODUCIBILITY.md)。请从项目根目录运行 python revision/verify.py。
+
 ## 概述
 
 基于黎曼几何的脑网络拓扑异速生长（Riemannian Topological Allometry）实验流水线。
@@ -84,7 +86,7 @@ python run_all.py --smoke
 ## 注意
 
 - 首次运行特征提取较慢（2500+被试 × 5频带 × 图论指标），建议工作站用 `--n-jobs` 开满核心
-- `participants.tsv` 中 `ehq_total` 为共情-系统化商数，非 IQ；若需 IQ 需另找数据源（见文献笔记）
+- `participants.tsv` 中 `ehq_total` 为爱丁堡利手问卷总分
 - 小世界属性计算含度保持随机化基准，每个被试每个频带约 n_random_graphs 次随机图
 
 ## 兼容性说明

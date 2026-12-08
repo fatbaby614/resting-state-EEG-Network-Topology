@@ -1,0 +1,20 @@
+# Participant data and private reruns
+/data/
+/results/*
+!/results/revision/
+/private/
+/runs/
+*.pkl
+*.set
+*.fdt
+*.edf
+*.bdf
+*.fif
+*.npz
+*.npy
+*.tsv
+.env
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
