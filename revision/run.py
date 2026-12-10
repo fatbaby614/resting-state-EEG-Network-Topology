@@ -14,6 +14,7 @@ STEPS = {
     "subsample": ["sample_sub500", "run_revision_1201_e45", "fit_csd_sub500"],
     "composition": ["run_revision_1201_cc_composition", "run_revision_1201_cc_tests"],
     "density": ["fit_lobe_gt_compare"],
+    "ancillary": ["ancillary"],
     "clinical": ["clinical_checks"],
 }
 

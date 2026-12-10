@@ -8,6 +8,12 @@ from statistics import median, correlation
 
 SNAPSHOT = Path(__file__).resolve().parents[1] / "results" / "revision"
 COUNTS = {
+    "release_sensitivity": 20,
+    "leave_one_release_out": 200,
+    "age_density_sensitivity": 4,
+    "node_count_sensitivity_summary": 3,
+    "edge_collinearity": 5,
+    "observed_clustering": 5,
     "global_summary": 40,
     "lobe_summary": 50,
     "model_comparison": 100,
@@ -162,7 +168,40 @@ def check():
     ]:
         bh(data[key], p, q, 2e-5)
         assert sum(float(r[q]) < 0.05 for r in data[key]) == count
-    print("All aggregate checks passed.")
+    releases = data["release_sensitivity"]
+    omissions = data["leave_one_release_out"]
+    for row in releases:
+        omitted = [
+            float(r["alpha"])
+            for r in omissions
+            if (r["band"], r["metric"]) == (row["band"], row["metric"])
+        ]
+        assert len(omitted) == 10 and int(row["n"]) == 1967
+        for key, expected in [
+            ("loo_mean", sum(omitted) / 10),
+            ("loo_min", min(omitted)),
+            ("loo_max", max(omitted)),
+        ]:
+            assert math.isclose(float(row[key]), expected, rel_tol=1e-10)
+    for r in data["age_density_sensitivity"]:
+        assert int(r["n"]) == 1967 and round(float(r["effective_n"]), 2) == 491.61
+        assert math.isclose(
+            float(r["weighted"]) - float(r["baseline"]),
+            float(r["change"]),
+            abs_tol=1e-12,
+        )
+    for r in data["edge_collinearity"]:
+        assert int(r["n"]) == 499 and math.isclose(
+            float(r["vif"]), 1 / (1 - float(r["r"]) ** 2)
+        )
+    assert {r["analysis"] for r in data["node_count_sensitivity_summary"]} == {
+        "WLS",
+        "OLS-HC3",
+        "Spearman",
+    }
+    bh(data["observed_clustering"])
+    assert all(int(r["n"]) == 1957 for r in data["observed_clustering"])
+    print("All 27 aggregate files passed verification.")
 
 
 if __name__ == "__main__":

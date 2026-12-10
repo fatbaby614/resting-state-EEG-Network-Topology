@@ -4,7 +4,7 @@ The study starts with 2,471 in-window recordings with audit information. Of thes
 
 ## Public checks
 
-Run `python revision/verify.py` from the checkout root. It checks the 21 aggregate CSVs under [results/revision](results/revision/), including the family sizes and BH adjustments of the clustered tests. The audit files include the original p values, an independent check (`check`), and the participant jackknife (`jack` and `jack_q`). The check does not reassess raw signal quality or regenerate features.
+Run `python revision/verify.py` from the checkout root. It checks the 27 aggregate CSVs under [results/revision](results/revision/), including the family sizes and BH adjustments of the clustered tests. The audit files include the original p values, an independent check (`check`), and the participant jackknife (`jack` and `jack_q`). The check does not reassess raw signal quality or regenerate features.
 
 ## Rerun with authorized inputs
 
@@ -20,7 +20,7 @@ python revision/run.py --tables /path/to/private/results/tables --out /path/to/n
 python revision/verify.py --compare /path/to/new-run
 ```
 
-Replace both paths before running. Use an empty output directory outside the checkout. The runner leaves source inputs in place, rejects nonempty destinations and does not download data. Keep locally generated files private. Never load pickle checkpoints from untrusted sources. Run without Python optimization so assertions remain enabled. Use `--stage regional`, for example, to rerun only S7, S7b and S18. Each stage requires only its own inputs. The final `--compare` command expects a full run. It compares every value in the 21 public files with the recomputation, allowing small floating-point differences. Clinical and ancillary fitting outputs stay local.
+Replace both paths before running. Use an empty output directory outside the checkout. The runner leaves source inputs in place, rejects nonempty destinations and does not download data. Keep locally generated files private. Never load pickle checkpoints from untrusted sources. Run without Python optimization so assertions remain enabled. Use `--stage regional`, for example, to rerun only S7, S7b and S18. Each stage requires only its own inputs. The final `--compare` command expects a full run. It compares every value in the 27 public files with the recomputation, allowing small floating-point differences. Clinical outputs stay local. The six ancillary CSVs contain group-level statistics.
 
 ### Input layout
 
@@ -33,6 +33,7 @@ All inputs below live in the folder supplied to `--tables` except `sub500_csd.cs
 | `robustness` | Both primary and full feature files, `tae_summary_primary.csv`, `tae_fit_diagnostics_primary.csv`, `eyes_closed_audit.csv` | `robust_hc3_bootstrap_primary.csv` (S8), `influence_summary.csv` (S9), `robust_ipcw_primary.csv` (S10), `robust_sex_adjusted_primary.csv` (S11). The selection model coefficients stay local. |
 | `subsample` | `subjects_features_primary.csv`, `subjects_features_with_release.csv`, `tae_summary_primary.csv`, `subsample500.csv`, `sub500_edge_sigma.csv`, `../sub500_csd.csv` | `robust_edge_r_slope.csv` (S12), `robust_edge_adjusted.csv` (S13), `robust_sigma100.csv` (S14), `csd_sub500_alphas.csv` and `csd_sub500_sensor_matched.csv` (S16) |
 | `composition` | `subjects_features_primary.csv`, `subjects_features_with_release.csv`, `lobe_features_checkpoint.pkl` | `robust_cc_composition.csv`, `robust_cc_tests.csv` (S15, S15b, small-worldness only) |
+| `ancillary` | `subjects_features_with_release.csv`, `subjects_features_primary.csv`, `tae_lobe_allometry.csv`, `sub500_edge_sigma.csv` | Release adjustment (age, sex and release indicators), ten unadjusted release omissions, pooled inverse age-density weights, descriptive channel-count comparisons, age–edge VIF and five observed-clustering slopes. Tables S13b and S19–S22. |
 | `density` | `subjects_features_primary.csv`, `tae_lobe_allometry_primary.csv`, `lobe_features_globalthresh_checkpoint.pkl` | `lobe_gt_vs_primary.csv` (S17) |
 | `clinical` | `subjects_features_primary.csv` with sex, age and the four outcome columns | Local aggregate Pearson, rank sensitivity and ROC tables (`clinical_planned.csv`, `clinical_exploratory.csv`, `clinical_roc.csv`) |
 
@@ -49,6 +50,12 @@ All inputs below live in the folder supplied to `--tables` except `sub500_csd.cs
 2. The revised regional analysis uses five intercepts and five slopes. The covariance clusters on participants, with factor G/(G−1) × (5G−1)/(5G−10) for G complete participants. A Wald F(4, G−1) test and two-sided t(G−1) contrasts use the same covariance. The two sample definitions have independent adjustment families of 10 and 100 tests. `audit_word_v3.py` independently reconstructs slopes and covariance using exact participant deletions. S18 uses a separate shared-eligibility intersection per cell.
 3. S8 uses 2,000 pairs bootstrap draws, seed 20251201. In S9 each of ten single deletions is compared with the actual 1,967-person slope. Joint deletion recovers the primary fit. This corrects an earlier reference-column error. No identity or person-specific deletion series is published. S10 uses a logistic model for QC pass and inverse-probability weighted regression. Model-based WLS standard errors use n−2 residual degrees of freedom, conditional on the fitted weights. S11 tests the age coefficient with sex included.
 4. The clinical script fits the original residual Pearson associations and a rank-transformed sensitivity analysis, each controlling for age and sex. Partial-correlation tests use n−4 degrees of freedom. BH families are 20 and 80 for each method. The ROC cutoff is the fixed externalizing score >1.0. Stratified bootstrap intervals use 2,000 draws with seed 20261208. These updates supersede labels and approximate intervals in the historical clinical code.
+
+## Recreate the revised figures locally
+
+Install Matplotlib 3.10.6 in the feature-level environment. Run `python revision/figures.py --tables /path/to/private/results/tables --out /path/to/local/figures`. The additional inputs are `age_band_summary_primary.csv`, `iad_primary.csv` and `roc_primary.csv`. The script reads the full-precision published primary slopes and regional estimates, checks the four plotted slopes and the five ROC areas, and draws all 1,957 positive observations in each panel of Fig. 2. Keep the individual-level plots in the manuscript workflow.
+
+The age-density model uses one Gaussian KDE across all 1,967 QC-passed participants. Age-stratified resampling uses 1,000 draws with seed 42. Channel-count correlations summarize 50 dependent coefficient estimates across five montage sizes. The observed-clustering check is exploratory with BH across five bands. The historical feature export lacks observed path length and the two mean null components needed to decompose the small-worldness slope.
 
 ## What is needed upstream
 

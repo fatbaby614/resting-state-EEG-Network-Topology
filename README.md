@@ -14,6 +14,8 @@ python revision/verify.py
 
 The check reads the group-level CSV files, verifies correction families, compares the clustered and jackknife decisions, and recomputes agreement between graph constructions. It cannot fit individual-level models from summaries. See [private-input reruns](REPRODUCIBILITY.md#rerun-with-authorized-inputs) for the full feature-level commands.
 
+The revision includes 27 aggregate CSV files. The ancillary stage reproduces the release and age-distribution checks, the descriptive channel-count comparison, the edge-weight diagnostic and the observed clustering slopes. The six new aggregate files correspond to Tables S13b and S19–S22 and the individual release omissions. The clinical tables are available in Online Resource 1. Source for Figures 1–3, 5 and S1 is in [revision/figures.py](revision/figures.py).
+
 ## Results and interpretation
 
 | Analysis | Primary sample | QC-passed sample before numerical exclusions |
