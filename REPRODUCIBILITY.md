@@ -6,6 +6,8 @@ The study starts with 2,471 in-window recordings with audit information. Of thes
 
 Run `python revision/verify.py` from the checkout root. It checks the 27 aggregate CSVs under [results/revision](results/revision/), including the family sizes and BH adjustments of the clustered tests. The audit files include the original p values, an independent check (`check`), and the participant jackknife (`jack` and `jack_q`). The check does not reassess raw signal quality or regenerate features.
 
+Run `python revision/v36/verify_v36.py` to check the four additional summaries. The two checks cover all 31 aggregate CSVs.
+
 ## Rerun with authorized inputs
 
 The statistical scripts below were run on Windows with CPython 3.13.9 and the versions in [revision/requirements.txt](revision/requirements.txt). This is the feature-level environment. The earlier signal processing has its own [dependencies](code/requirements.txt). Use a fresh environment. From the repository root:
@@ -53,9 +55,50 @@ All inputs below live in the folder supplied to `--tables` except `sub500_csd.cs
 
 ## Recreate the revised figures locally
 
+Use the outputs for Figs. 2, 3, 5 and S1. The Fig1 output is a previous version with an age-group bar chart. The current Fig. 1 is a separate schematic. Generate the new aggregate plot with `python revision/v36/plot_s2.py --out /path/to/figures`.
+
 Install Matplotlib 3.10.6 in the feature-level environment. Run `python revision/figures.py --tables /path/to/private/results/tables --out /path/to/local/figures`. The additional inputs are `age_band_summary_primary.csv`, `iad_primary.csv` and `roc_primary.csv`. The script reads the full-precision published primary slopes and regional estimates, checks the four plotted slopes and the five ROC areas, and draws all 1,957 positive observations in each panel of Fig. 2. Keep the individual-level plots in the manuscript workflow.
 
 The age-density model uses one Gaussian KDE across all 1,967 QC-passed participants. Age-stratified resampling uses 1,000 draws with seed 42. Channel-count correlations summarize 50 dependent coefficient estimates across five montage sizes. The observed-clustering check is exploratory with BH across five bands. The historical feature export lacks observed path length and the two mean null components needed to decompose the small-worldness slope.
+
+## Reproduce the V3.6 extensions
+
+V3.6 uses the same primary sample and original 27 tables. [Four additional nonclinical files](results/v36/) report paired diagonal loading, graph diagnostics, selection weighting and prediction retransformation. `python revision/v36/verify_v36.py` checks these four summaries without individual records. Run both verification commands from the repository root.
+
+### Private inputs and commands
+
+Use the feature environment above with `python -m pip install -r revision/v36/requirements.txt`. For these scripts the private project has a `results/tables` subdirectory holding the authorized feature tables. Specify a separate directory for the ten releases, preserving the names used in the audit. Use a new private results folder for a new run. The optional variable `HBN36_OUT` overrides the default below and must stay under the private project's results folder.
+
+```powershell
+$env:HBN36_ROOT = 'D:/private/study'
+$env:HBN36_EEG = 'E:/private/releases'
+python revision/v36/retransformation.py
+python revision/v36/qc_extension.py
+python revision/v36/revision36_covariances.py --jobs 4
+python revision/v36/revision36_graphs.py --jobs 4 --once
+python revision/v36/regularization.py
+python revision/v36/verify_v36.py --compare "$env:HBN36_ROOT/results/v36_rerun"
+```
+
+Use shell environment exports on Linux or macOS. Start with one or two workers on low-memory machines. The EEG steps need local disk space for approximately 1 GB of private pooled covariance matrices, plus the recordings. Run them in the order shown. A repeated command reuses existing per-record checkpoints. Never reuse those checkpoints after changing the inputs, their row order, code or settings.
+
+| Stage | Required authorized inputs | Outputs |
+|---|---|---|
+| Prediction | `subjects_features_primary.csv` in its original row order | `retransformation.csv`, S25 |
+| Selection | `eyes_closed_audit.csv`, full and primary subject features, and each release's `participants.tsv` | `selection_sex.csv`, S24. S23 comparisons stay private. |
+| EEG | `subsample500.csv` in the original order, audit, primary features and resting EEG files in the ten release folders | `diagonal_sensitivity.csv` and `diagonal_edges.csv`, S26–S27 |
+
+For the release listed on each row, the raw relative path is `<release>/<participant_id>/eeg/<participant_id>_task-RestingState_eeg.set` with any referenced data file alongside it. The stored stratified draw uses the same rows as the subsample stage above. These scripts require the authorized audit and study extracts. They cannot derive the original cohort from a public download alone.
+
+**Keep the entire rerun directory private.** In particular, `local_only` contains participant-level arrays, ordered graph checkpoints and QC phenotype comparisons. Never commit it. The four specified CSVs are the only published outputs of these extensions. The clinical result tables, including the CBCL comparison by QC status, are supplied in Online Resource 1 only.
+
+### Analysis details
+
+- **S23–S24.** Match the audit to participant files on release and participant ID and verify ages and all retained phenotypes against the full feature table. Compare available scores with Welch tests and correct the four p values together. Add sex to the inclusion model with log age and release. Fit weighted regressions in the primary sample with model-based uncertainty conditional on the weights.
+- **S25.** Use the original shuffled five folds (seed 42). For each log-response model compute the mean of the exponentiated residuals from each training fold. Multiply that fold's back-transformed held-out predictions by this factor and calculate pooled original-scale RMSE. Keep the two original-scale models unchanged.
+- **S26.** Reconstruct the 500 stratified recordings using the same windows, Ledoit–Wolf covariance, log-Euclidean pooling and 20% graph density. Compare 10⁻¹⁰, 10⁻¹¹ and zero V² added to each covariance diagonal before pooling. The zero setting retains Ledoit–Wolf shrinkage. The floor of 10⁻¹² V² for converting pooled covariance to correlations is unchanged, as is the separate cohort exclusion rule on global graph indices. The implementation reuses symmetric eigendecompositions. If subtracting the legacy shift loses positive definiteness, it directly estimates the unshifted matrices from the window data.
+- **Paired inference.** Regress each participant's alternative-minus-baseline log index on log age with an intercept. A two-sided t test with HC3 standard errors and n − 2 degrees of freedom assesses each shift. Adjust all 40 p values together by Benjamini–Hochberg. Each test compares slopes using participants with positive, finite values at all three settings in that cell. One participant had no usable rewired graphs under omission in all five bands. Thus the matched sample is 499 for small-worldness and 500 for each other index. The lower_q and omit_q columns refer to changes in slope. The common-sample check repeats the same 40 tests in the 499 participants with all indices available and corrects them as a separate family. All 40 decisions agree. The agreement diagnostic counts values matching the archived feature at relative tolerance 10⁻⁵. Baseline in S26 uses the rematched sample and new reproducible random streams. The archived comparison in the CSV uses the same participants.
+- **S27.** Each condition targets 20 degree-preserving null graphs. Restart the same random stream for the three settings of each participant-band pair, using 20261216 + 5 × zero-based sample row + band position (delta through gamma, 0–4). Different input graphs can yield different swaps. The network routine retains weights on unchanged edges, and new edges default to unit weight. Weighted clustering is evaluated algebraically using cube-root normalized weights. The historical full-cohort nulls were unseeded. Reruns on other platforms may differ due to numerical or graph-library behavior.
 
 ## What is needed upstream
 

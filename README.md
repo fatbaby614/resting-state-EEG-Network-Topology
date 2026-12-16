@@ -10,11 +10,14 @@ From the repository root, run the following with Python 3.10 or later. This chec
 
 ```sh
 python revision/verify.py
+python revision/v36/verify_v36.py
 ```
 
 The check reads the group-level CSV files, verifies correction families, compares the clustered and jackknife decisions, and recomputes agreement between graph constructions. It cannot fit individual-level models from summaries. See [private-input reruns](REPRODUCIBILITY.md#rerun-with-authorized-inputs) for the full feature-level commands.
 
-The revision includes 27 aggregate CSV files. The ancillary stage reproduces the release and age-distribution checks, the descriptive channel-count comparison, the edge-weight diagnostic and the observed clustering slopes. The six new aggregate files correspond to Tables S13b and S19–S22 and the individual release omissions. The clinical tables are available in Online Resource 1. Source for Figures 1–3, 5 and S1 is in [revision/figures.py](revision/figures.py).
+V3.6 includes 31 nonclinical aggregate CSV files. The [original 27 summaries](results/revision/) cover the main fits and earlier sensitivity analyses. The [four extensions](results/v36/) report sex-augmented selection weighting, prediction retransformation, paired changes in age slopes and the corresponding network diagnostics. See the [new scripts](revision/v36/) and [rerun instructions](REPRODUCIBILITY.md#reproduce-the-v36-extensions) for Tables S23–S27. Clinical tables, including QC comparisons of CBCL scores, are provided only in Online Resource 1.
+
+[The figure script](revision/figures.py) generates Figs. 2, 3, 5 and S1. Its Fig1 output is an older cohort visualization. The manuscript uses a separate conceptual illustration for Fig. 1. [plot_s2.py](revision/v36/plot_s2.py) draws Fig. S2 from the public paired contrasts.
 
 ## Results and interpretation
 
@@ -25,7 +28,8 @@ The revision includes 27 aggregate CSV files. The ancillary stage reproduces the
 | Regional omnibus tests passing BH correction | 9/10 | 5/10 |
 | Pairwise slope contrasts passing BH correction | 46/100 | 11/100 |
 
-- Nineteen primary slopes were negative. Delta small-worldness had the steepest slope (−0.878). Raw-scale cross-validation selected a linear fit in 11 cells and a quadratic fit in nine. The exponent is a compact summary of the age association.
+- Nineteen primary slopes were negative. Delta small-worldness had the steepest slope (−0.878). Direct exponentiation gave the lowest original-scale prediction error to a linear fit in 11 comparisons and a quadratic fit in nine. With training-fold retransformation the power law ranked first in three comparisons. The exponent is a compact summary of the age association.
+- In 500 paired recordings, reducing the extra diagonal term from 10⁻¹⁰ to 10⁻¹¹ V² changed 10 age slopes at q < 0.05. Omitting the term changed 12 at this threshold and reversed the sign of 12. Seven sign reversals also passed correction for a slope difference. The two counts address distinct questions. The tests use a single family of 40 paired contrasts (500 for efficiency and modularity, 499 for small-worldness). All settings retain Ledoit–Wolf shrinkage and the same variance floor.
 - Efficiency showed regional heterogeneity in all five bands under both sample definitions. Four small-worldness interactions passed correction only in the primary sample. Each interaction uses participants with usable values in all five lobes for that band and index. Separate BH families cover 10 omnibus and 100 pairwise tests per sample. A participant jackknife gave the same decisions.
 - For 488 matched participants, 14 slopes changed sign after a surface Laplacian transform. The five modularity slopes remained negative and beta small-worldness remained positive. Changing the spatial transform does not identify a single underlying mechanism.
 - The primary graph construction caps within-lobe density at approximately 20%. Both variants start from globally thresholded networks. Across 50 matched comparisons, 46 signs agreed and the correlation was 0.961. Residual density differences and selective eligibility remain possible.
