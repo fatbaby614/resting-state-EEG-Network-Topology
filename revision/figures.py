@@ -8,6 +8,8 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.patches import Circle, Polygon
+from matplotlib import colors as mcolors
 
 from matplotlib.ticker import FixedLocator, NullFormatter, ScalarFormatter
 import numpy as np
@@ -40,7 +42,7 @@ def save(fig, out, name, dpi):
 
 
 def panel(ax, letter, title):
-    ax.set_title(letter + "   " + title, loc="left", fontsize=9, pad=7)
+    ax.set_title(letter.lower() + "   " + title, loc="left", fontsize=9, pad=7)
 
 
 def diagram(ax):
@@ -387,10 +389,240 @@ def figs1(out):
     save(fig, out, "FigS1", 1200)
 
 
+LOBES = {
+    "frontal": [
+        (-0.66, 0.40),
+        (-0.42, 0.70),
+        (0.0, 0.80),
+        (0.42, 0.70),
+        (0.66, 0.40),
+        (0.58, 0.14),
+        (0.30, 0.10),
+        (-0.30, 0.10),
+        (-0.58, 0.14),
+    ],
+    "central": [
+        (-0.58, 0.14),
+        (-0.30, 0.10),
+        (0.30, 0.10),
+        (0.58, 0.14),
+        (0.60, -0.10),
+        (0.30, -0.16),
+        (-0.30, -0.16),
+        (-0.60, -0.10),
+    ],
+    "temporal_l": [
+        (-0.68, 0.38),
+        (-0.58, 0.14),
+        (-0.60, -0.10),
+        (-0.58, -0.48),
+        (-0.79, -0.39),
+        (-0.90, -0.02),
+        (-0.81, 0.32),
+    ],
+    "temporal_r": [
+        (0.68, 0.38),
+        (0.58, 0.14),
+        (0.60, -0.10),
+        (0.58, -0.48),
+        (0.79, -0.39),
+        (0.90, -0.02),
+        (0.81, 0.32),
+    ],
+    "parietal": [
+        (-0.60, -0.10),
+        (-0.30, -0.16),
+        (0.30, -0.16),
+        (0.60, -0.10),
+        (0.52, -0.50),
+        (0.28, -0.56),
+        (-0.28, -0.56),
+        (-0.52, -0.50),
+    ],
+    "occipital": [
+        (-0.52, -0.50),
+        (-0.28, -0.56),
+        (0.28, -0.56),
+        (0.52, -0.50),
+        (0.42, -0.74),
+        (0.15, -0.80),
+        (-0.15, -0.80),
+        (-0.42, -0.74),
+    ],
+}
+CENTROIDS = {
+    "frontal": (0.0, 0.36),
+    "central": (0.0, -0.03),
+    "temporal_l": (-0.715, -0.035),
+    "temporal_r": (0.715, -0.035),
+    "parietal": (0.0, -0.35),
+    "occipital": (0.0, -0.66),
+}
+
+# One shared diverging scale, centered at zero. The sided ranges differ.
+CMAP = mcolors.LinearSegmentedColormap.from_list(
+    "slope",
+    ["#08477c", "#3f8abe", "#bfdceb", "#f8f8f6", "#f6d1b5", "#dc8050", "#aa3d16"],
+)
+NORM = mcolors.TwoSlopeNorm(vmin=-0.9, vcenter=0.0, vmax=0.2)
+
+
+def _text_color(rgb):
+    r, g, b = rgb[:3]
+    lum = 0.299 * r + 0.587 * g + 0.114 * b
+    return "white" if lum < 0.49 else "black"
+
+
+def draw_lobe_head(ax, alpha_by_lobe, sig_by_lobe):
+    head = Circle((0, 0), 1.0, fc="0.96", ec="none", zorder=0)
+    ax.add_patch(head)
+    for name, verts in LOBES.items():
+        lobe = "temporal" if name.startswith("temporal") else name
+        a = alpha_by_lobe[lobe]
+        poly = Polygon(
+            verts, closed=True, fc=CMAP(NORM(a)), ec="white", lw=0.7, zorder=2
+        )
+        ax.add_patch(poly)
+        poly.set_clip_path(head)
+    ax.add_patch(Circle((0, 0), 1.0, fc="none", ec="0.25", lw=0.8, zorder=4))
+    ax.add_patch(
+        Polygon(
+            [(-0.11, 0.95), (0.11, 0.95), (0.0, 1.10)],
+            closed=True,
+            fc="0.96",
+            ec="0.25",
+            lw=1.0,
+            zorder=4,
+        )
+    )
+    for name, (x, y) in CENTROIDS.items():
+        lobe = "temporal" if name.startswith("temporal") else name
+        a = alpha_by_lobe[lobe]
+        rot = 90 if name.startswith("temporal") else 0
+        ax.text(
+            x,
+            y,
+            f"{a:.2f}",
+            ha="center",
+            va="center",
+            fontsize=6.95,
+            zorder=5,
+            rotation=rot,
+            fontweight="bold" if sig_by_lobe.get(lobe, False) else "normal",
+            color=_text_color(CMAP(NORM(a))),
+        )
+    ax.set_xlim(-1.05, 1.05)
+    ax.set_ylim(-1.02, 1.12)
+    ax.set_aspect("equal")
+    ax.axis("off")
+
+
+def fig4(t, out):
+    """Plot the primary density fits with the stored pointwise intervals."""
+    frame = pd.read_csv(t / "tae_density_sweep_primary.csv")
+    assert len(frame) == 20 and (frame.q_fdr < 0.05).all()
+    fig, axes = plt.subplots(1, 2, figsize=(6.35, 2.55), sharex=True)
+    fig.subplots_adjust(left=0.106, right=0.98, top=0.835, bottom=0.22, wspace=0.33)
+    for ax, metric, letter, title in zip(
+        axes,
+        ["global_efficiency", "small_worldness"],
+        "ab",
+        ["Global efficiency", "Small-worldness"],
+    ):
+        panel(ax, letter, title)
+        for band, color, symbol in [("delta", BLUE, "o"), ("theta", RED, "s")]:
+            d = frame.loc[(frame.band == band) & (frame.metric == metric)].sort_values(
+                "density"
+            )
+            x = d.density.to_numpy() * 100
+            np.testing.assert_allclose(x, [10, 15, 20, 25, 30])
+            assert d.alpha_lo.min() > -1.09 and d.alpha_hi.max() < -0.29
+            assert (d.alpha_lo < d.alpha).all() and (d.alpha < d.alpha_hi).all()
+            ax.fill_between(
+                x,
+                d.alpha_lo.to_numpy(),
+                d.alpha_hi.to_numpy(),
+                color=color,
+                alpha=0.16,
+                linewidth=0,
+            )
+            ax.plot(
+                x,
+                d.alpha.to_numpy(),
+                marker=symbol,
+                color=color,
+                label=band.title(),
+                lw=1.2,
+                ms=3.9,
+            )
+        ax.set(
+            xticks=[10, 15, 20, 25, 30], xlabel="Graph density (%)", ylim=(-1.09, -0.29)
+        )
+        ax.set_yticks([-0.4, -0.6, -0.8, -1.0])
+        ax.tick_params(length=3)
+        ax.set_axisbelow(True)
+        ax.grid(axis="y", color="#e1e7ea", linewidth=0.6)
+    axes[0].set_ylabel(r"Age slope $\alpha$")
+    axes[0].legend(ncol=2, loc="lower left", fontsize=7.4, frameon=False)
+    save(fig, out, "Fig4", 1200)
+
+
+def fig6(out, source):
+    """Both temporal polygons represent the single pooled temporal group."""
+    data = pd.read_csv(source)
+    assert len(data) == 50 and data.q_fdr.lt(0.05).sum() == 44
+    assert data.alpha.between(NORM.vmin, NORM.vmax).all()
+    fig = plt.figure(figsize=(6.35, 3.25))
+    grid = fig.add_gridspec(
+        2, 5, left=0.058, right=0.99, bottom=0.20, top=0.897, hspace=0.14, wspace=0.04
+    )
+    for i, metric in enumerate(("global_efficiency", "small_worldness")):
+        for k, band in enumerate(BANDS):
+            d = data.loc[(data.band == band) & (data.metric == metric)].set_index(
+                "lobe"
+            )
+            assert len(d) == 5 and set(d.index) == set(REGIONS)
+            ax = fig.add_subplot(grid[i, k])
+            draw_lobe_head(ax, d.alpha.to_dict(), (d.q_fdr < 0.05).to_dict())
+            if i == 0:
+                ax.set_title(band.title(), fontsize=8.4, pad=3)
+            if k == 0:
+                ax.text(
+                    -0.17,
+                    0.5,
+                    ("Global efficiency", "Small-worldness")[i],
+                    rotation=90,
+                    fontsize=7.8,
+                    weight="bold",
+                    ha="center",
+                    va="center",
+                    transform=ax.transAxes,
+                )
+    bar = fig.add_axes([0.342, 0.113, 0.36, 0.030])
+    cb = fig.colorbar(
+        plt.cm.ScalarMappable(norm=NORM, cmap=CMAP),
+        cax=bar,
+        orientation="horizontal",
+        ticks=[-0.9, -0.45, 0, 0.1, 0.2],
+    )
+    cb.ax.set_xticklabels(["−0.90", "−0.45", "0", "+0.10", "+0.20"])
+    cb.ax.tick_params(labelsize=7, length=2, pad=2)
+    cb.outline.set_visible(False)
+    fig.text(
+        0.522, 0.011, r"Age slope $\alpha$", fontsize=7.6, ha="center", va="bottom"
+    )
+    save(fig, out, "Fig6", 1200)
+
+
 def main():
     arg = argparse.ArgumentParser(description=__doc__)
     arg.add_argument("--tables", required=True, type=Path)
     arg.add_argument("--out", required=True, type=Path)
+    arg.add_argument(
+        "--legacy-fig1",
+        action="store_true",
+        help="Also draw the historical age chart, which is not the current Fig. 1.",
+    )
     args = arg.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     data = pd.read_csv(args.tables / "subjects_features_primary.csv")
@@ -404,15 +636,21 @@ def main():
         .query("group == 'primary'")
         .set_index(["band", "metric"])
     )
-    fig1(args.tables, args.out)
+    if args.legacy_fig1:
+        fig1(args.tables, args.out)
     fig2(args.tables, args.out, data, expected)
     fig3(args.tables, args.out, data, expected)
+    fig4(args.tables, args.out)
     fig5(
         args.out,
         Path(__file__).resolve().parents[1]
         / "results"
         / "revision"
         / "lobe_summary.csv",
+    )
+    fig6(
+        args.out,
+        Path(__file__).resolve().parents[1] / "results/revision/lobe_summary.csv",
     )
     figs1(args.out)
 
