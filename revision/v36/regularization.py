@@ -1,5 +1,5 @@
 """Compute paired sensitivity to the fixed covariance diagonal term.
-The 40 changes form one BH family. All slope contrasts are paired within participant.
+Each sample definition has a separate BH family of 40 contrasts. All slope contrasts are paired within participant.
 Only the two aggregate CSVs are intended for distribution.
 """
 
@@ -112,11 +112,19 @@ q = multipletests(np.r_[tab.lower_p, tab.omit_p], method="fdr_bh")[1]
 tab["lower_q"] = q[:20]
 tab["omit_q"] = q[20:]
 # Secondary check: enforce one common set for all indices and bands.
-complete = data.groupby("idx")[metrics].min().gt(0).all(axis=1).to_numpy()
+valid = np.isfinite(data[metrics]) & data[metrics].gt(0)
+complete = valid.groupby(data["idx"]).all().all(axis=1).to_numpy()
+stable = (valid & data[metrics].ge(1.0e-12)).groupby(data["idx"]).all().all(axis=1)
+assert np.array_equal(complete, stable.to_numpy())
+# Check the source of instability before interpreting the signs near zero.
+eff = data[["global_efficiency", "local_efficiency"]].lt(1.0e-12).all(axis=1)
+assert eff.sum() == 5 and data.loc[eff, "idx"].nunique() == 1
+assert data.loc[eff, "setting"].eq("omit").all() and (data.loc[eff, "n_null"] == 0).all()
 assert len(complete) == 500 and int(complete.sum()) == 499
 tab["common_n"] = int(complete.sum())
 for s in ["lower", "omit"]:
     paired = []
+    baseline, alternative = [], []
     for row in tab.itertuples():
         z = (
             data.loc[data.band == row.band]
@@ -125,11 +133,22 @@ for s in ["lower", "omit"]:
         )
         yy = np.log(z[s].to_numpy()[complete] / z["base"].to_numpy()[complete])
         paired.append(fit(yy, complete))
+        baseline.append(fit(np.log(z["base"].to_numpy()[complete]), complete)[0])
+        alternative.append(fit(np.log(z[s].to_numpy()[complete]), complete)[0])
+    tab["base_common"] = baseline
+    tab[s + "_common"] = alternative
+    for k, name in enumerate(["se", "lo", "hi"], start=1):
+        tab[s + "_common_" + name] = np.array(paired)[:, k]
     tab[s + "_common_change"] = np.array(paired)[:, 0]
     tab[s + "_common_p"] = np.array(paired)[:, -1]
 all_q = multipletests(np.r_[tab.lower_common_p, tab.omit_common_p], method="fdr_bh")[1]
 tab["lower_common_q"] = all_q[:20]
 tab["omit_common_q"] = all_q[20:]
+for s in ("lower", "omit"):
+    np.testing.assert_allclose(tab[s + "_common"] - tab.base_common, tab[s + "_common_change"], atol=1e-11)
+    switched = tab[s + "_common"] * tab.base_common < 0
+    passed = tab[s + "_common_q"] < 0.05
+    print(s, "common sample: sign changes, paired BH, both", switched.sum(), passed.sum(), (switched & passed).sum())
 tab.to_csv(out / "diagonal_sensitivity.csv", index=False)
 summary = pd.DataFrame(summaries)
 summary.to_csv(out / "diagonal_edges.csv", index=False)

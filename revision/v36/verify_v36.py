@@ -114,6 +114,20 @@ def verify(directory):
     assert all(close(a, z, ab=1.0e-250) for a, z in zip(bh(all_p), all_q))
     assert all((a < 0.05) == (b < 0.05) for a, b in zip(qs, all_q))
     assert all(int(row["common_n"]) == 499 for row in tab)
+    for s, expected in (("lower", (2, 10, 1)), ("omit", (17, 12, 11))):
+        switches, discoveries, both = 0, 0, 0
+        for r in tab:
+            base, alt = float(r["base_common"]), float(r[s + "_common"])
+            delta = alt - base
+            assert close(delta, r[s + "_common_change"])
+            assert float(r[s + "_common_lo"]) < delta < float(r[s + "_common_hi"])
+            assert float(r[s + "_common_se"]) > 0
+            switch, significant = base * alt < 0, float(r[s + "_common_q"]) < 0.05
+            switches += switch
+            discoveries += significant
+            both += switch and significant
+        assert (switches, discoveries, both) == expected
+        print(s, "common sample: sign changes, paired BH, both", switches, discoveries, both)
     ed = items["diagonal_edges"]
     assert {(z["band"], z["setting"]) for z in ed} == {
         (z["band"], s) for z in tab for s in ("base", "lower", "omit")
