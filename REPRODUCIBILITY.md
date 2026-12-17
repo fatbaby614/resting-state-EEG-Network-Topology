@@ -6,7 +6,7 @@ The study starts with 2,471 in-window recordings with audit information. Of thes
 
 Run `python revision/verify.py` from the checkout root. It checks the 27 aggregate CSVs under [results/revision](results/revision/), including the family sizes and BH adjustments of the clustered tests. The audit files include the original p values, an independent check (`check`), and the participant jackknife (`jack` and `jack_q`). The check does not reassess raw signal quality or regenerate features.
 
-Run `python revision/v36/verify_v36.py` to check the four additional summaries. The two checks cover all 31 aggregate CSVs.
+Run `python revision/v36/verify_v36.py` to check the four additional summaries. Run `python revision/v37/verify_v37.py` to check 17 further files. The three checks cover all 48 nonclinical CSVs. For the latest analyses see [the paired reanalysis](#reproduce-the-v37-paired-reanalysis).
 
 ## Rerun with authorized inputs
 
@@ -55,7 +55,7 @@ All inputs below live in the folder supplied to `--tables` except `sub500_csd.cs
 
 ## Recreate the revised figures locally
 
-Use the outputs for Figs. 2–6 and S1. The optional `--legacy-fig1` switch generates an older age-group bar chart. The current Fig. 1 is a separate schematic. Generate the new aggregate plot with `python revision/v36/plot_s2.py --out /path/to/figures`.
+Use the outputs for Figs. 2–6. The script’s historical S1 output is superseded. The submitted Fig. S1 uses a separate schematic with editable labels in the Word source. The optional `--legacy-fig1` switch generates an older age-group bar chart. The current Fig. 1 is a separate schematic. Generate the new aggregate plot with `python revision/v36/plot_s2.py --out /path/to/figures`.
 
 Install Matplotlib 3.10.6 in the feature-level environment. Run `python revision/figures.py --tables /path/to/private/results/tables --out /path/to/local/figures`. In addition to `subjects_features_primary.csv`, supply `iad_primary.csv`, `roc_primary.csv`, and `tae_density_sweep_primary.csv` (Table 2, 20 rows with band, metric, density as a fraction, alpha, alpha_lo, alpha_hi and q_fdr). The optional historical plot also needs `age_band_summary_primary.csv`. Fig. 6 reads the 50 slopes and adjusted probabilities in `results/revision/lobe_summary.csv`. Both temporal polygons display the same pooled estimate. The script reads the full-precision published primary slopes and regional estimates, checks the four plotted slopes and the five ROC areas, and draws all 1,957 positive observations in each panel of Fig. 2. Keep the individual-level plots in the manuscript workflow.
 
@@ -70,8 +70,8 @@ V3.6 uses the same primary sample and original 27 tables. [Four additional noncl
 Use the feature environment above with `python -m pip install -r revision/v36/requirements.txt`. For these scripts the private project has a `results/tables` subdirectory holding the authorized feature tables. Specify a separate directory for the ten releases, preserving the names used in the audit. Use a new private results folder for a new run. The optional variable `HBN36_OUT` overrides the default below and must stay under the private project's results folder.
 
 ```powershell
-$env:HBN36_ROOT = 'D:/private/study'
-$env:HBN36_EEG = 'E:/private/releases'
+$env:HBN36_ROOT = 'X:/private/study'
+$env:HBN36_EEG = 'X:/private/releases'
 python revision/v36/retransformation.py
 python revision/v36/qc_extension.py
 python revision/v36/revision36_covariances.py --jobs 4
@@ -99,6 +99,60 @@ For the release listed on each row, the raw relative path is `<release>/<partici
 - **S26.** Reconstruct the 500 stratified recordings using the same windows, Ledoit–Wolf covariance, log-Euclidean pooling and 20% graph density. Compare 10⁻¹⁰, 10⁻¹¹ and zero V² added to each covariance diagonal before pooling. The zero setting retains Ledoit–Wolf shrinkage. The floor of 10⁻¹² V² for converting pooled covariance to correlations is unchanged, as is the separate cohort exclusion rule on global graph indices. The implementation reuses symmetric eigendecompositions. If subtracting the legacy shift loses positive definiteness, it directly estimates the unshifted matrices from the window data.
 - **Paired inference.** Regress each participant's alternative-minus-baseline log index on log age with an intercept. A two-sided t test with HC3 standard errors and n − 2 degrees of freedom assesses each shift. Adjust all 40 p values together by Benjamini–Hochberg. Each test compares slopes using participants with positive, finite values at all three settings in that cell. One participant had no usable rewired graphs under omission in all five bands. Thus the matched sample is 499 for small-worldness and 500 for each other index. The lower_q and omit_q columns refer to changes in slope. The common-sample check repeats the same 40 tests in the 499 participants with all indices available and corrects them as a separate family. All 40 decisions agree. The same 499 remain if the study's numerical rule is applied across all three settings. Under omission one participant had both efficiencies below 10⁻¹² in every band and no usable null graphs. S26 keeps all positive finite values per index. Table S26b uses the same 499 participants for every estimate. The CSV includes the three common-sample slopes (base_common, lower_common and omit_common), uncertainties and adjusted tests. Reducing the term changes 3 signs in S26 and 2 in S26b. Omitting it changes 12 and 17 signs, respectively. The counts of paired differences passing BH are 10 and 12 in both analyses. A sign change alone does not establish a statistically significant difference or a nonzero slope at either setting. The agreement diagnostic counts values matching the archived feature at relative tolerance 10⁻⁵. Baseline in S26 uses the rematched sample and new reproducible random streams. The archived comparison in the CSV uses the same participants.
 - **S27.** Each condition targets 20 degree-preserving null graphs. Restart the same random stream for the three settings of each participant-band pair, using 20261216 + 5 × zero-based sample row + band position (delta through gamma, 0–4). Different input graphs can yield different swaps. The network routine retains weights on unchanged edges, and new edges default to unit weight. Weighted clustering is evaluated algebraically using cube-root normalized weights. The historical full-cohort nulls were unseeded. Reruns on other platforms may differ due to numerical or graph-library behavior.
+
+## Reproduce the V3.7 paired reanalysis
+
+Read the [revision-stage analysis plan](revision/v37/analysis_plan.md) and the [aggregate tables](results/v37/). The 500 recordings underlying S26–S27 are included in the target cohort. We reprocessed all recordings from the EEG files and kept the original primary analyses in Tables 1–3. This rerun retains Ledoit–Wolf shrinkage in all settings. The extra term is added to each window diagonal before log-Euclidean pooling. B is 100 µV², L is 10 µV² and O is 0 µV². Each setting retains the 1 µV² variance floor at correlation conversion. S32c changes that floor in a separate diagnostic.
+
+### Aggregate checks and figure
+
+Run `python revision/v37/verify_v37.py` without participant data. It verifies counts, test families, contrasts, slope decompositions, sample labels and cross-table agreement. With the plotting dependencies installed, run `python revision/v37/plot_s3.py --out /path/to/figures` for Fig. S3. The script reads the public `slopes.csv`. The pointwise intervals in Fig. S3 are for slopes. Tests of the differences use `contrasts.csv`.
+
+### Inputs and execution
+
+Use CPython 3.13.9 and [the pinned dependencies](revision/v37/requirements.txt) in a new environment. Run without `-O` from the repository root. Set the following paths in your environment.
+
+* `HBN37_ROOT` points to a **private project directory outside the checkout**. In its `results/tables` folder supply `subjects_features_primary.csv` (1,957 rows, original row order for cross-validation), `subjects_features_full.csv` (1,967 rows), `subsample500.csv` (original pilot order) and `eyes_closed_audit.csv` (participant-to-release mapping). The feature files require participant_id, age and sex. The primary file also supplies the archived 20 band__metric columns. The pilot needs participant_id, age and release. See the earlier input descriptions. Public EEG alone cannot reconstruct these exact study extracts.
+* `HBN37_EEG` points to the ten release folders' parent. Recordings use `<release>/<participant_id>/eeg/<participant_id>_task-RestingState_eeg.set` with any companion files.
+* `HBN37_OUT` defaults to `results/v37_rerun` under the private root. Choose a fresh directory within that root’s results folder and outside the tables folder. Do not share checkpoints or individual results. The optional clinical step requires appropriate access to the four score columns in the primary feature file.
+
+Example in PowerShell, replacing the two input paths with local directories:
+
+```powershell
+$env:HBN37_ROOT = "X:/private-project"
+$env:HBN37_EEG = "X:/private-eeg"
+$env:HBN37_OUT = Join-Path $env:HBN37_ROOT "results/v37_rerun"
+python -m pip install -r revision/v37/requirements.txt
+python -B revision/v37/covariances.py --jobs 12
+python -B revision/v37/graphs.py --jobs 4
+python -B revision/v37/validate_null.py --number 12
+python -B revision/v37/paired.py
+python -B revision/v37/regional_overlap.py --trusted-local-checkpoint
+python -B revision/v37/verify_v37.py --compare "$env:HBN37_OUT/nonclinical"
+```
+
+The overlap audit (S35b) additionally requires the **trusted local** `lobe_features_checkpoint.pkl` from S7. Only load a pickle you trust. This step was added after discovering that eligibility differed between the historical archive and the new processing. It compares regional efficiency values, counts missing small-worldness entries and tests all seven specifications on the same eligible participants per band. The joint sample can differ by band. The separate family contains 35 equality tests. Without the trusted archive, the first 16 summaries can still be generated with `paired.py`. The comparison command expects all 17.
+
+Check each exit status before proceeding. Lower the worker counts to reduce memory use. To process available covariances while the first stage is running, use `graphs.py --jobs 4 --follow` in a second terminal with the same environment. After an interruption restart the corresponding commands with unchanged inputs. The resume key uses row identity, release, .set size and modification time, and code/configuration digests. It is not a checksum of all source bytes. Use a new output folder for any input, software or companion file changes.
+
+For S38–S39 add `--include-clinical` to the paired command. This reads p_factor, attention, internalizing and externalizing and writes three local summaries under `private_summary/`. The age residuals are recomputed on the common EEG sample before matching to outcomes. Only aggregate results in Online Resource 1 are intended for clinical reporting. No clinical tables, individual records or raw recordings are distributed here.
+
+The first 500 seed positions follow the pilot order. Remaining primary and QC-only positions follow identifier order within each pool. Graphs use 20261216 + 5i + j for participant position i and band position j, both zero based. For regional networks the seed is 20261218 + 25i + 5j + g, where g indexes frontal, central, temporal, parietal and occipital. The two additional weight assignments use NumPy generators seeded with [20261217, i, j, 0] or [20261217, i, j, 1]. The target is 20 random graphs. The validation script compares swap outcomes and component calculations with NetworkX and checks early stopping. Library and floating-point changes can affect edge ordering and community assignment. The comparison command checks text and ordering and allows numerical tolerances of 10⁻⁷ relative or 10⁻¹⁰ absolute.
+
+### Reading the 17 new public tables
+
+| Files under `results/v37/` (CSV) | Content |
+|---|---|
+| baseline_replay, eligibility, diagnostics | Historical feature comparison, joint inclusion, edge scale, overlap, variance floors and null ensembles (S28) |
+| slopes, contrasts | 20 slopes per setting and 40 paired changes per analysis, including positive values by index, the pilot, its complement, the QC pool, sex and release adjustment, and ages below 17 (Table 4, S29–S31) |
+| paired_resampling, omit_release | Bootstrap limits, single-person influence and ten release exclusions (S31) |
+| density_crossed, variance_floor | Weighted and binary efficiency with two path conventions, plus denominator-floor sensitivity (S32) |
+| null_components, null_weights, null_loading | Observed and reference clustering and path length, change of weight rule or of added term (S33–S34) |
+| regional_omnibus, regional_paired, regional_density | Clustered equality tests, paired changes and realized density. `independent` selects edges within the unthresholded regional matrix. Missing tests retain their place in BH families (S35–S37) |
+| regional_overlap | Post hoc archive check and common eligibility across the original and six recomputed regional small-worldness estimates (S35b). Counts refer to participants. Missing/recovered cell counts and maximum errors are band totals repeated for the seven fits. |
+| cv_comparison | Identical five-fold splits for the 20 outcomes under each setting. `ordinary` uses direct exponentiation, `sensitivity` uses training-only retransformation and `logscale` applies to the three log models (S40) |
+
+The strict common analysis requires all 60 global indices to be finite and at least 10⁻¹². The positive-per-index comparison includes positive values below that threshold. See the plan and supplement for separate BH families. The p and q columns for an added-term comparison test a within-participant change in slope. A significant change alone gives no evidence that the new slope differs from zero.
 
 ## What is needed upstream
 

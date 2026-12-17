@@ -1,0 +1,7 @@
+group,setting,n,nonpositive,below_threshold,pass_this,common
+primary,base,1957,0,0,1957,1954
+primary,lower,1957,0,0,1957,1954
+primary,omit,1957,3,3,1954,1954
+qc,base,1967,1,9,1958,1954
+qc,lower,1967,4,10,1957,1954
+qc,omit,1967,13,13,1954,1954
