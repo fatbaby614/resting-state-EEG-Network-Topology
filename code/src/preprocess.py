@@ -255,7 +255,10 @@ def read_subject_eeg(set_path, l_freq, h_freq, notch_filter,
 
 def _drop_bad_channels(raw):
     """
-    基于幅度方差剔除坏通道：通道标准差 > median + 3*MAD 视为坏通道。
+    在每份记录中，计算各 EEG 通道的时间标准差，再求这些标准差的中位数和中位绝对偏差（MAD）。
+    以 1.4826 × MAD 估计通道间的离散程度，使其在正态分布下与标准差同尺度。
+    当 MAD > 0 时，标记时间标准差大于中位数 + 3 × (1.4826 × MAD) 的通道。
+    仅当至少有一个通道被标记且标记比例低于 30% 时，才尝试插值。
     """
     picks = mne.pick_types(raw.info, eeg=True)
     if len(picks) == 0:
